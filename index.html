@@ -189,22 +189,6 @@
     margin-top: 8px;
   }
 
-  /* ── 칭찬 스티커 모음 ── */
-  .praise-book {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-    margin-top: 6px;
-  }
-  .praise-cell {
-    background: #fff5fa;
-    border-radius: 14px;
-    padding: 10px 4px;
-    text-align: center;
-  }
-  .praise-cell .pe { font-size: 30px; }
-  .praise-cell .pd { font-size: 11px; color: #c8a0b8; margin-top: 3px; }
-
   .praise-give-btn {
     display: block;
     width: 100%;
@@ -561,7 +545,6 @@
     <h2>💖 내 칭찬 스티커</h2>
     <p class="edit-hint" id="praiseBookHint"></p>
     <div class="grape-wrap" id="grapeWrap"></div>
-    <div class="praise-book" id="praiseBook"></div>
     <button class="close-btn" id="praiseBookClose">닫기</button>
   </div>
 </div>
@@ -577,7 +560,20 @@ const DEFAULT_TASKS = [
   { id: 5, emoji: '🦷', text: '이 닦기' },
 ];
 
-const EMOJIS = ['📚','📖','✏️','🧮','🎨','🎹','⚽','🏃','🧹','🛏️','🦷','🛁','🥛','🥗','💧','🐶','🌱','♻️','👕','🎒','💻','🇬🇧','🈳','🧩','🎻','🩰','🏊','🚴','😴','🙏','💌','⭐'];
+const EMOJIS = [
+  // 공부
+  '📚','📖','✏️','🖍️','📝','🧮','🔤','🔢','💻','🇬🇧','🧩','🎒',
+  // 예술
+  '🎨','🎹','🎻','🥁','🎤','🩰','📷',
+  // 운동
+  '⚽','🏀','⚾','🏸','🏓','🥋','🏊','🚴','🏃','🛴','⛳','🥅',
+  // 생활 습관
+  '🧹','🛏️','🦷','🛁','👕','🥛','🥗','🍎','💧','😴','♻️','🙏','💌',
+  // 재미
+  '🎮','🤖','🧸','🦖','🚗','🚀','♟️','🎯',
+  // 동물 & 자연
+  '🐶','🐱','🐰','🐹','🐢','🐠','🦋','🌱','🌻','🌙','⭐','🌈',
+];
 
 const PRAISE = ['오늘도 파이팅! 💪','조금씩 해보자! 🌱','잘하고 있어! 👍','거의 다 왔어! 🏃','대단해, 최고야! 🌟','하나만 더 하면 끝! 🎯'];
 const MASCOTS = ['🐻','🐰','🐱','🐶','🐼','🦊','🐹'];
@@ -659,6 +655,13 @@ function checkAllDone() {
     }
   } else {
     banner.classList.remove('show');
+    // 완료 상태가 풀리면 오늘 받은 별 스티커도 회수
+    if (data.rewarded[today]) {
+      data.rewarded[today] = false;
+      data.stickers = Math.max(0, (data.stickers || 0) - 1);
+      save();
+      render();
+    }
   }
 }
 
@@ -911,15 +914,6 @@ function renderGrapes() {
 
 document.getElementById('praiseBadge').onclick = () => {
   renderGrapes();
-  const book = document.getElementById('praiseBook');
-  book.innerHTML = '';
-  data.praise.forEach(p => {
-    const cell = document.createElement('div');
-    cell.className = 'praise-cell';
-    const [y, m, d] = p.date.split('-');
-    cell.innerHTML = `<div class="pe">${p.emoji}</div><div class="pd">${Number(m)}/${Number(d)}</div>`;
-    book.appendChild(cell);
-  });
   document.getElementById('praiseBookHint').textContent = data.praise.length
     ? `지금까지 ${data.praise.length}개 모았어요! 30개를 모으면 포도송이가 완성돼요`
     : '스티커 30개를 모으면 포도송이가 완성돼요! 💪';
