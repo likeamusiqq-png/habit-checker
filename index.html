@@ -220,6 +220,48 @@
     box-shadow: 0 3px 10px rgba(255,140,190,.35);
   }
   .praise-give-btn:active { transform: scale(.97); }
+  .praise-remove-btn {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    background: #f4eef8;
+    color: #a890b8;
+    border: none;
+    border-radius: 14px;
+    padding: 11px;
+    font-size: 15px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .praise-remove-btn:active { transform: scale(.97); }
+
+  .praise-overlay.sad { background: rgba(215, 225, 245, .93); }
+  .praise-overlay.sad .praise-msg { color: #7080b0; }
+  .praise-overlay.sad .praise-sub { color: #90a0c0; }
+
+  /* ── 포도송이판 ── */
+  .grape-wrap {
+    background: linear-gradient(180deg, #faf5ff, #f3ecfc);
+    border-radius: 18px;
+    padding: 14px 10px 12px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .grape-stem { font-size: 22px; line-height: 1; margin-bottom: 2px; }
+  .grape-row { display: flex; justify-content: center; gap: 4px; margin-bottom: 4px; }
+  .grape {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px dashed #d8c8e8;
+  }
+  .grape.filled {
+    border: none;
+    background: radial-gradient(circle at 35% 30%, #c9a6f5, #8b5fc9);
+    box-shadow: inset -2px -3px 5px rgba(90,50,140,.3);
+  }
+  .grape-label { font-size: 14px; color: #9a80b5; margin-top: 8px; }
+  .grape-label b { color: #8b5fc9; }
 
   /* ── 할 일 카드 ── */
   .task {
@@ -501,6 +543,7 @@
     </div>
     <div class="emoji-grid" id="emojiGrid"></div>
     <button class="praise-give-btn" id="praiseGiveBtn">💖 칭찬 스티커 주기</button>
+    <button class="praise-remove-btn" id="praiseRemoveBtn">💔 칭찬 스티커 빼기</button>
     <button class="close-btn" id="closeBtn">닫기</button>
   </div>
 </div>
@@ -517,6 +560,7 @@
   <div class="modal">
     <h2>💖 내 칭찬 스티커</h2>
     <p class="edit-hint" id="praiseBookHint"></p>
+    <div class="grape-wrap" id="grapeWrap"></div>
     <div class="praise-book" id="praiseBook"></div>
     <button class="close-btn" id="praiseBookClose">닫기</button>
   </div>
@@ -793,26 +837,80 @@ document.getElementById('newTaskInput').addEventListener('keydown', e => {
 const PRAISE_STICKERS = ['💖','🌟','🏆','🌈','🦄','🍀','👑','🎖️','🐥','🍓'];
 const PRAISE_MSGS = ['참 잘했어요!','정말 멋져요!','최고예요!','자랑스러워요!','우와, 대단해요!'];
 
+const GRAPE_ROWS = [4, 5, 6, 5, 4, 3, 2, 1]; // 합계 30알 = 포도송이 1개
+const GRAPE_TOTAL = 30;
+
+function showOverlay(sticker, msg, sad) {
+  const ov = document.getElementById('praiseOverlay');
+  document.getElementById('praiseSticker').textContent = sticker;
+  document.getElementById('praiseMsg').textContent = msg;
+  ov.classList.toggle('sad', !!sad);
+  ov.classList.add('show');
+}
+
 document.getElementById('praiseGiveBtn').onclick = () => {
   const emoji = PRAISE_STICKERS[Math.floor(Math.random() * PRAISE_STICKERS.length)];
   data.praise.push({ emoji, date: todayStr() });
   save();
   render();
   modalBg.classList.remove('show');
-  document.getElementById('praiseSticker').textContent = emoji;
-  document.getElementById('praiseMsg').textContent =
-    PRAISE_MSGS[Math.floor(Math.random() * PRAISE_MSGS.length)];
-  document.getElementById('praiseOverlay').classList.add('show');
+  if (data.praise.length % GRAPE_TOTAL === 0) {
+    showOverlay('🍇', '포도송이 완성!! 정말 대단해요!');
+  } else {
+    showOverlay(emoji, PRAISE_MSGS[Math.floor(Math.random() * PRAISE_MSGS.length)]);
+  }
   launchConfetti();
+};
+
+document.getElementById('praiseRemoveBtn').onclick = () => {
+  if (data.praise.length === 0) {
+    alert('뺄 칭찬 스티커가 없어요!');
+    return;
+  }
+  if (confirm('칭찬 스티커를 1개 뺄까요?')) {
+    data.praise.pop();
+    save();
+    render();
+    modalBg.classList.remove('show');
+    showOverlay('😢', '칭찬 스티커가 1개 사라졌어요', true);
+  }
 };
 
 document.getElementById('praiseOverlay').onclick = () => {
   document.getElementById('praiseOverlay').classList.remove('show');
 };
 
-// 칭찬 스티커 모음 보기
+// 칭찬 스티커 모음 보기 (포도송이판 + 스티커 기록)
 const praiseBookBg = document.getElementById('praiseBookBg');
+
+function renderGrapes() {
+  const wrap = document.getElementById('grapeWrap');
+  wrap.innerHTML = '<div class="grape-stem">🌿</div>';
+  const total = data.praise.length;
+  const bunches = Math.floor(total / GRAPE_TOTAL);
+  const current = total % GRAPE_TOTAL;
+  let idx = 0;
+  GRAPE_ROWS.forEach(n => {
+    const row = document.createElement('div');
+    row.className = 'grape-row';
+    for (let i = 0; i < n; i++) {
+      const g = document.createElement('div');
+      g.className = 'grape' + (idx < current ? ' filled' : '');
+      row.appendChild(g);
+      idx++;
+    }
+    wrap.appendChild(row);
+  });
+  const label = document.createElement('div');
+  label.className = 'grape-label';
+  let text = `포도알 <b>${current}</b> / ${GRAPE_TOTAL}`;
+  if (bunches > 0) text += ` &nbsp;·&nbsp; 완성한 포도송이 🍇 <b>${bunches}</b>개`;
+  label.innerHTML = text;
+  wrap.appendChild(label);
+}
+
 document.getElementById('praiseBadge').onclick = () => {
+  renderGrapes();
   const book = document.getElementById('praiseBook');
   book.innerHTML = '';
   data.praise.forEach(p => {
@@ -823,8 +921,8 @@ document.getElementById('praiseBadge').onclick = () => {
     book.appendChild(cell);
   });
   document.getElementById('praiseBookHint').textContent = data.praise.length
-    ? `지금까지 ${data.praise.length}개 모았어요!`
-    : '아직 스티커가 없어요. 칭찬받을 일을 해보자! 💪';
+    ? `지금까지 ${data.praise.length}개 모았어요! 30개를 모으면 포도송이가 완성돼요`
+    : '스티커 30개를 모으면 포도송이가 완성돼요! 💪';
   praiseBookBg.classList.add('show');
 };
 document.getElementById('praiseBookClose').onclick = () => praiseBookBg.classList.remove('show');
