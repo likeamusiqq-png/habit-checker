@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>오늘의 할 일 🌟</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#fef6ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="오늘의 할 일">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -141,6 +148,78 @@
     color: #9a80b5;
   }
   .streak-item b { color: #ff8fbf; font-size: 18px; }
+  .streak-item.clickable { cursor: pointer; transition: transform .15s; }
+  .streak-item.clickable:active { transform: scale(.93); }
+
+  /* ── 칭찬 스티커 축하 오버레이 ── */
+  .praise-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(255, 220, 240, .92);
+    z-index: 200;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+  }
+  .praise-overlay.show { display: flex; }
+  .praise-sticker {
+    font-size: 110px;
+    animation: praisePop .6s cubic-bezier(.34,1.56,.64,1), wiggle 1.6s ease-in-out .6s infinite;
+  }
+  @keyframes praisePop {
+    0% { transform: scale(0) rotate(-30deg); }
+    70% { transform: scale(1.2) rotate(8deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(-5deg); }
+    50% { transform: rotate(5deg); }
+  }
+  .praise-msg {
+    font-size: 28px;
+    color: #d0509a;
+    margin-top: 14px;
+  }
+  .praise-sub {
+    font-size: 16px;
+    color: #c080a8;
+    margin-top: 8px;
+  }
+
+  /* ── 칭찬 스티커 모음 ── */
+  .praise-book {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .praise-cell {
+    background: #fff5fa;
+    border-radius: 14px;
+    padding: 10px 4px;
+    text-align: center;
+  }
+  .praise-cell .pe { font-size: 30px; }
+  .praise-cell .pd { font-size: 11px; color: #c8a0b8; margin-top: 3px; }
+
+  .praise-give-btn {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    background: linear-gradient(135deg, #ff9ec8, #ffb88a);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 17px;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(255,140,190,.35);
+  }
+  .praise-give-btn:active { transform: scale(.97); }
 
   /* ── 할 일 카드 ── */
   .task {
@@ -388,6 +467,7 @@
   <div class="streak">
     <div class="streak-item">🔥 연속 <b id="streakCount">0</b>일</div>
     <div class="streak-item">⭐ 스티커 <b id="stickerCount">0</b>개</div>
+    <div class="streak-item clickable" id="praiseBadge">💖 칭찬 <b id="praiseCount">0</b>개</div>
   </div>
 
   <div class="progress-wrap">
@@ -420,7 +500,25 @@
       <button class="add-btn" id="addBtn">추가</button>
     </div>
     <div class="emoji-grid" id="emojiGrid"></div>
+    <button class="praise-give-btn" id="praiseGiveBtn">💖 칭찬 스티커 주기</button>
     <button class="close-btn" id="closeBtn">닫기</button>
+  </div>
+</div>
+
+<!-- 칭찬 스티커 축하 화면 -->
+<div class="praise-overlay" id="praiseOverlay">
+  <div class="praise-sticker" id="praiseSticker">💖</div>
+  <div class="praise-msg" id="praiseMsg">참 잘했어요!</div>
+  <div class="praise-sub">화면을 누르면 닫혀요</div>
+</div>
+
+<!-- 칭찬 스티커 모음 모달 -->
+<div class="modal-bg" id="praiseBookBg">
+  <div class="modal">
+    <h2>💖 내 칭찬 스티커</h2>
+    <p class="edit-hint" id="praiseBookHint"></p>
+    <div class="praise-book" id="praiseBook"></div>
+    <button class="close-btn" id="praiseBookClose">닫기</button>
   </div>
 </div>
 
@@ -458,6 +556,7 @@ function save() {
 }
 
 let data = load();
+if (!data.praise) data.praise = [];
 const today = todayStr();
 if (!data.records[today]) data.records[today] = [];
 
@@ -578,6 +677,7 @@ function render() {
   // 스트릭 & 스티커
   document.getElementById('streakCount').textContent = calcStreak();
   document.getElementById('stickerCount').textContent = data.stickers || 0;
+  document.getElementById('praiseCount').textContent = data.praise.length;
 }
 
 function escapeHtml(s) {
@@ -689,8 +789,54 @@ document.getElementById('newTaskInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') addTask();
 });
 
+/* ── 칭찬 스티커 ── */
+const PRAISE_STICKERS = ['💖','🌟','🏆','🌈','🦄','🍀','👑','🎖️','🐥','🍓'];
+const PRAISE_MSGS = ['참 잘했어요!','정말 멋져요!','최고예요!','자랑스러워요!','우와, 대단해요!'];
+
+document.getElementById('praiseGiveBtn').onclick = () => {
+  const emoji = PRAISE_STICKERS[Math.floor(Math.random() * PRAISE_STICKERS.length)];
+  data.praise.push({ emoji, date: todayStr() });
+  save();
+  render();
+  modalBg.classList.remove('show');
+  document.getElementById('praiseSticker').textContent = emoji;
+  document.getElementById('praiseMsg').textContent =
+    PRAISE_MSGS[Math.floor(Math.random() * PRAISE_MSGS.length)];
+  document.getElementById('praiseOverlay').classList.add('show');
+  launchConfetti();
+};
+
+document.getElementById('praiseOverlay').onclick = () => {
+  document.getElementById('praiseOverlay').classList.remove('show');
+};
+
+// 칭찬 스티커 모음 보기
+const praiseBookBg = document.getElementById('praiseBookBg');
+document.getElementById('praiseBadge').onclick = () => {
+  const book = document.getElementById('praiseBook');
+  book.innerHTML = '';
+  data.praise.forEach(p => {
+    const cell = document.createElement('div');
+    cell.className = 'praise-cell';
+    const [y, m, d] = p.date.split('-');
+    cell.innerHTML = `<div class="pe">${p.emoji}</div><div class="pd">${Number(m)}/${Number(d)}</div>`;
+    book.appendChild(cell);
+  });
+  document.getElementById('praiseBookHint').textContent = data.praise.length
+    ? `지금까지 ${data.praise.length}개 모았어요!`
+    : '아직 스티커가 없어요. 칭찬받을 일을 해보자! 💪';
+  praiseBookBg.classList.add('show');
+};
+document.getElementById('praiseBookClose').onclick = () => praiseBookBg.classList.remove('show');
+praiseBookBg.onclick = e => { if (e.target === praiseBookBg) praiseBookBg.classList.remove('show'); };
+
 render();
 checkAllDone();
+
+// PWA 서비스 워커 등록 (오프라인 지원 + 앱 설치)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
